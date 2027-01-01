@@ -34,12 +34,12 @@ export default function TransactionModal({ open, onClose, onSave, categories, in
         type: "expense",
         amount: "",
         category_id: firstExp ? String(firstExp.id) : "",
-        date: today,
+        date: new Date().toISOString().slice(0, 10),
         payment_method: "UPI",
         note: "",
       });
     }
-  }, [open, initial, categories, today]);
+  }, [open, initial, categories]);
 
   if (!open) return null;
 
@@ -75,10 +75,10 @@ export default function TransactionModal({ open, onClose, onSave, categories, in
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxHeight: "90dvh", overflowY: "auto" }}>
         <div className="modal-header">
           <h3>{initial ? "Edit Transaction" : "Add Transaction"}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={16} />
           </button>
         </div>
@@ -111,12 +111,12 @@ export default function TransactionModal({ open, onClose, onSave, categories, in
               <input
                 className="input"
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 min="0.01"
                 placeholder="0.00"
                 value={form.amount}
                 onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
-                autoFocus
                 required
               />
             </div>
@@ -132,35 +132,52 @@ export default function TransactionModal({ open, onClose, onSave, categories, in
             </div>
           </div>
 
-          <div className="form-row">
-            <div className="field">
-              <label>Category</label>
-              <select
-                className="select"
-                value={form.category_id}
-                onChange={(e) => setForm((f) => ({ ...f, category_id: e.target.value }))}
-                required
-              >
-                {catOptions.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label>Payment Method</label>
-              <select
-                className="select"
-                value={form.payment_method}
-                onChange={(e) => setForm((f) => ({ ...f, payment_method: e.target.value }))}
-              >
-                {METHODS.map((m) => (
-                  <option key={m} value={m}>
+          <div className="field">
+            <label>Category</label>
+            {catOptions.length ? (
+              <div className="chip-grid" role="radiogroup" aria-label="Category">
+                {catOptions.map((c) => {
+                  const active = String(form.category_id) === String(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      className={`chip-btn ${active ? "active" : ""}`}
+                      onClick={() => setForm((f) => ({ ...f, category_id: String(c.id) }))}
+                    >
+                      <span className="dot" style={{ background: c.color }} />
+                      <span>{c.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="error-banner" style={{ marginBottom: 0 }}>
+                No categories loaded. Please check that your backend server is awake and reachable.
+              </div>
+            )}
+          </div>
+
+          <div className="field">
+            <label>Payment Method</label>
+            <div className="chip-grid" role="radiogroup" aria-label="Payment method">
+              {METHODS.map((m) => {
+                const active = form.payment_method === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`chip-btn ${active ? "active" : ""}`}
+                    onClick={() => setForm((f) => ({ ...f, payment_method: m }))}
+                  >
                     {m}
-                  </option>
-                ))}
-              </select>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -179,7 +196,7 @@ export default function TransactionModal({ open, onClose, onSave, categories, in
             <button type="button" className="btn" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary" disabled={saving}>
+            <button type="submit" className="btn btn-primary" disabled={saving || !catOptions.length}>
               {saving ? "Saving..." : initial ? "Update" : "Save Transaction"}
             </button>
           </div>

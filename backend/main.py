@@ -103,7 +103,7 @@ async def pin_auth_middleware(request: Request, call_next):
         return await call_next(request)
     token = _extract_request_token(request)
     if not _verify_token(token):
-        return JSONResponse(status_code=401, content={"detail": "Unauthorized. Please unlock with your PIN."})
+        return JSONResponse(status_code=401, content={"detail": "Please unlock with your PIN."})
     return await call_next(request)
 
 
@@ -259,8 +259,8 @@ def create_category(payload: CategoryCreate):
             "type": r["type"],
             "monthly_budget": r["monthly_budget"] / 100.0,
         }
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Could not create category: {exc}")
+    except Exception:
+        raise HTTPException(status_code=400, detail="Could not create category. It may already exist.")
     finally:
         conn.close()
 

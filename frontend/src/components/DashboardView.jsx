@@ -242,7 +242,7 @@ export default function DashboardView({
             </p>
           ) : (
             <p className="card-sub">
-              Supports Google Gemini, Groq, OpenRouter (including free models), OpenAI, or any OpenAI-compatible / local Ollama endpoint.
+              Add your API key in Settings to get personalized monthly suggestions based on your spending.
             </p>
           )}
         </div>

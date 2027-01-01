@@ -153,9 +153,12 @@ def _extract_json_object(text: str) -> Dict[str, Any]:
     end = cleaned.rfind("}")
     if start != -1 and end != -1 and end > start:
         cleaned = cleaned[start : end + 1]
-    data = json.loads(cleaned)
+    try:
+        data = json.loads(cleaned)
+    except Exception:
+        raise RuntimeError("Couldn't read the suggestions right now. Please try again.")
     if not isinstance(data, dict):
-        raise ValueError("LLM did not return a JSON object")
+        raise RuntimeError("Couldn't read the suggestions right now. Please try again.")
 
     summary = str(data.get("summary") or "").strip()
     raw_items = data.get("items") or []
@@ -182,14 +185,15 @@ def _http_post_json(url: str, payload: Dict[str, Any], headers: Dict[str, str], 
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        body = ""
-        try:
-            body = e.read().decode("utf-8", errors="ignore")[:300]
-        except Exception:
-            pass
-        raise RuntimeError(f"LLM API error ({e.code}): {body or e.reason}")
-    except urllib.error.URLError as e:
-        raise RuntimeError(f"Could not reach LLM API: {e.reason}")
+        if e.code in (401, 403):
+            raise RuntimeError("Your API key wasn't accepted. Please check it in Settings.")
+        if e.code == 429:
+            raise RuntimeError("Usage limit reached. Please wait a moment and try again.")
+        if e.code == 404:
+            raise RuntimeError("Selected model wasn't found. Please check the model name in Settings.")
+        raise RuntimeError("Couldn't generate advice right now. Please try again shortly.")
+    except urllib.error.URLError:
+        raise RuntimeError("Could not connect to the advisor service. Please try again.")
 
 
 def call_llm(
@@ -220,7 +224,7 @@ def call_llm(
         try:
             text = resp["candidates"][0]["content"]["parts"][0]["text"]
         except (KeyError, IndexError):
-            raise RuntimeError("Unexpected response format from Gemini API.")
+            raise RuntimeError("Couldn't generate advice right now. Please try again.")
         return _extract_json_object(text)
 
     # OpenAI-compatible (Groq, OpenRouter, OpenAI, Custom / Ollama)
@@ -243,5 +247,5 @@ def call_llm(
     try:
         text = resp["choices"][0]["message"]["content"]
     except (KeyError, IndexError):
-        raise RuntimeError("Unexpected response format from LLM API.")
+        raise RuntimeError("Couldn't generate advice right now. Please try again.")
     return _extract_json_object(text)

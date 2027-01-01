@@ -37,24 +37,44 @@ async function req(path, options = {}) {
     ...(options.headers || {}),
   };
 
-  const res = await fetch(`${BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let res;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error("Could not reach the server. Please check your connection.");
+  }
 
   if (res.status === 401 && path !== "/auth/login" && unauthorizedHandler) {
     unauthorizedHandler();
   }
 
   if (!res.ok) {
-    let msg = `Request failed (${res.status})`;
+    let msg = "Something went wrong. Please try again.";
     try {
-      const err = await res.json();
-      if (err?.detail) msg = err.detail;
+      const contentType = res.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        const err = await res.json();
+        if (err?.detail && typeof err.detail === "string") msg = err.detail;
+      } else if (res.status === 401) {
+        msg = "Incorrect PIN. Please try again.";
+      } else if (res.status === 404 || res.status >= 500) {
+        msg = "Service is temporarily unavailable. Please try again shortly.";
+      }
     } catch {}
     throw new Error(msg);
   }
-  return res.json();
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    throw new Error("Could not reach the server. Please check your connection.");
+  }
+  try {
+    return await res.json();
+  } catch {
+    throw new Error("Could not load data right now. Please refresh and try again.");
+  }
 }
 
 export const api = {
